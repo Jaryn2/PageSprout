@@ -1,0 +1,22 @@
+name: Regression tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Model and integration tests
+        run: rustup target add wasm32-unknown-unknown && cargo test --locked && cargo clippy --all-targets --locked -- -D warnings && sh build-web.sh
+      - name: Keyboard, layout and accessibility in Chrome
+        run: |
+          npm install --ignore-scripts --no-save --no-package-lock playwright-core@1.66.1 axe-core@4.14.1
+          python3 -m http.server 8118 --bind 127.0.0.1 --directory demo &
+          trap 'kill $!' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8118/ >/dev/null
+          node browser-test.mjs
